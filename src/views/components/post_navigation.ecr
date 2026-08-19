@@ -81,11 +81,13 @@
     });
 
     document.addEventListener("keydown", (e) => {
-        if (e.key === "ArrowLeft") {
-            prev_button.click();
-        }
-        if (e.key === "ArrowRight") {
-            next_button.click();
+        if (document.activeElement == document.body) {
+            if (e.key === "ArrowLeft") {
+                prev_button.click();
+            }
+            if (e.key === "ArrowRight") {
+                next_button.click();
+            }
         }
     });
 
