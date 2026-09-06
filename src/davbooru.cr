@@ -474,14 +474,21 @@ module Davbooru
   get "/post/:id/thumbnail" do |env|
     id = env.params.url["id"]
     url = env.params.query["url"]? || ""
-    if thumbnails && !File.exists?("./public/thumb/#{id}.webp")
+    time = env.params.query["time"]? || "0"
+    regen = env.params.query["regen"]? || "false"
+    if thumbnails && (!File.exists?("./public/thumb/#{id}.webp") || regen == "true")
       begin
-        indexer.generate_thumbnail(id, url)
+        indexer.generate_thumbnail(id, url, time)
       rescue
         halt env, status_code: 404, response: "No thumb for you. :("
       end
     end
-    env.redirect "/thumb/#{id}.webp"
+    
+    if regen == "true"
+      send_file env, "./public/thumb/#{id}.webp"
+    else
+      env.redirect "/thumb/#{id}.webp"
+    end
   end
 
   post "/post/:id/kudos" do |env|

@@ -74,7 +74,20 @@
             </div>
         </div>
         <div class="collapse m-2" id="thumb-collapse">
-            <img class="w-100 object-fit-contain" style="max-height: 240px;" src="<%= post.thumbnail %>">
+            <img class="w-100 object-fit-contain" style="max-height: 240px;" src="<%= post.thumbnail %>" id="preview-thumbnail">
+            <form class="m-2 d-flex flex-column align-items-center" id="regen-thumbnail-form">
+                <button type="submit" class="btn btn-outline-danger" data-bs-toggle="tooltip" data-bs-placement="right" data-bs-title="It may take a while for the thumbnail to update due to caching!">
+                    Regenerate
+                </button>
+                <% if post.type.includes? "video" %>
+                <div class="d-flex form-check form-switch align-items-center">
+                    <input class="form-check-input" type="checkbox" role="switch" name="time" id="regen-time" value="0">
+                    <label class="form-check-label m-2" for="regen-time">
+                        At current time
+                    </label>
+                </div>
+                <% end %>
+            </form>
         </div>
         <div class="row my-4 justify-content-around">
             <button class="position-relative col-6 btn btn-outline-primary w-auto mb-2" id="download">
@@ -206,6 +219,9 @@
     const popular_path_tags_container = document.getElementById("popular-path-tags-container");
     const popular_tags_end = document.getElementById("popular-tags-end");
     const popular_path_tags_end = document.getElementById("popular-path-tags-end");
+    const regen_thumb_form = document.getElementById("regen-thumbnail-form");
+    const regen_time = document.getElementById("regen-time");
+    const preview_thumb = document.getElementById("preview-thumbnail")
     
     Array.from(popular_tags.children).forEach((tag) => {
         if (tag_edit.value.toLowerCase().includes(tag.textContent.toLowerCase())) {
@@ -395,6 +411,15 @@
             document.getElementById("album-id").classList.add("is-invalid");
         }
     })
+    
+    regen_thumb_form.addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        let timestamp = 0;
+        if (regen_time?.checked) {
+            timestamp = document.getElementById("vid")?.currentTime ?? 0
+        }
+        preview_thumb.src = "/post/<%= post.id %>/thumbnail?url=<%= post.url %>&regen=true&time=" + timestamp
+    });
 
     document.getElementById("tags-modal").addEventListener("shown.bs.modal", (e) => {
         tag_edit.focus();

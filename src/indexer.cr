@@ -199,7 +199,7 @@ class Indexer
         puts "#{get_total(true)} in database, #{get_tagged(true)} of which are tagged."
     end
 
-    def generate_thumbnail(id, url)
+    def generate_thumbnail(id, url, time)
         puts "Generating thumb for #{id}"
         name = "#{id}.webp"
         is_video = MIME.from_filename(url).includes?("video") || MIME.from_filename(url).includes?("gif")
@@ -207,8 +207,11 @@ class Indexer
         ffmpeg = Process.find_executable("ffmpeg")
 
         args = [] of String
+        args << "-y"
         args << "-i"
         args << url.sub("https://", "https://#{@username}:#{password}@")
+        args << "-ss" if is_video
+        args << time if is_video
         args << "-t" if is_video
         args << "2" if is_video
         args << "-vf"
