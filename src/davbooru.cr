@@ -764,14 +764,10 @@ module Davbooru
         album = Album.from_row(rs)
         all_posts = album.posts(db, indexer)
 
-        unless search_string.blank?
-          should_include = all_posts.any? { |post| matching_posts.map(&.id).includes?(post.id) } || (!qb.unknown_tags.empty? && qb.unknown_tags.all? { |phrase| album.name.downcase.includes?(phrase.downcase.strip("\"")) })
-          albums << album if should_include
-          first_posts << all_posts.first? if should_include
-        else
-          albums << album
-          first_posts << all_posts.first?
-        end
+        should_include = (qb.valid_tags.empty? || all_posts.any? { |post| matching_posts.map(&.id).includes?(post.id) }) && (qb.unknown_tags.empty? || qb.unknown_tags.all? { |phrase| album.name.downcase.includes?(phrase.downcase.strip("\"")) })
+        
+        albums << album if should_include
+        first_posts << all_posts.first? if should_include
       end
     end
 
