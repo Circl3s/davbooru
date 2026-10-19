@@ -746,6 +746,8 @@ module Davbooru
     matching_posts = [] of Post
     first_posts = [] of Post?
 
+    #TODO: Rewrite album search
+
     qb = QueryBuilder.new(db, search_string, blacklist)
     sql = qb.sql
 
@@ -761,8 +763,9 @@ module Davbooru
       rs.each do
         album = Album.from_row(rs)
         all_posts = album.posts(db, indexer)
-        unless qb.valid_tags.empty?
-          should_include = all_posts.any? { |post| matching_posts.map(&.id).includes?(post.id) } || all_posts.empty?
+
+        unless search_string.blank?
+          should_include = all_posts.any? { |post| matching_posts.map(&.id).includes?(post.id) } || qb.unknown_tags.all? { |phrase| album.name.downcase.includes?(phrase.downcase.strip("\"")) }
           albums << album if should_include
           first_posts << all_posts.first? if should_include
         else
@@ -777,13 +780,6 @@ module Davbooru
     total_pages = (total_albums / 12).ceil
     paged_albums = albums[(page * 12)..((page + 1) * 12) - 1]
     paged_first_posts = first_posts[(page * 12)..((page + 1) * 12) - 1]
-
-    unless qb.unknown_tags.empty?
-      env.flash["toast-enabled"] = "true"
-      env.flash["toast-title"] = "Ignoring unknown tags"
-      env.flash["toast-body"] = qb.unknown_tags.join(", ")
-      env.flash["toast-type"] = "warning"
-    end
 
     site_title = "Albums | DAVbooru"
     render "src/views/albums.ecr", "src/views/layout.ecr"
