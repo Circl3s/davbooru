@@ -33,7 +33,7 @@ module Davbooru
 
   class ImportantAuthHandler < Kemal::BasicAuth::Handler
     only ["/tag/:id", "/settings/admin"]
-    only(["/tag/edit", "/post/:id/edit", "/post/:id/delete", "/tag/:id/mass_tag", "/tag/:id/mass_remove", "/albums/create", "/album/:id/delete", "/album/:id/add", "/album/:id/remove", "/album/:id/edit", "/album/:id/reorder", "/album/:id/tag", "/api/tagger/new"], method: "POST")
+    only(["/tag/edit", "/post/:id/edit", "/post/:id/delete", "/tag/:id/mass_tag", "/tag/:id/mass_remove", "/albums/create", "/album/:id/delete", "/album/:id/add", "/album/:id/add_directory", "/album/:id/remove", "/album/:id/edit", "/album/:id/reorder", "/album/:id/tag", "/api/tagger/new"], method: "POST")
     only(["/api/index"], method: "PUT")
     only(["/api/tagger/:name"], method: "DELETE")
 
@@ -875,6 +875,58 @@ module Davbooru
         env.flash["toast-enabled"] = "true"
         env.flash["toast-title"] = "Success"
         env.flash["toast-body"] = "Post ##{post_id} added to album successfully"
+        env.flash["toast-type"] = "success"
+        env.redirect "/album/#{album_id}"
+      rescue e
+        back_url = "/album/#{album_id}"
+        site_title = "Error | DAVbooru"
+        message = "Error adding post to album: #{e.message}"
+        render "src/views/error.ecr", "src/views/layout.ecr"
+      end
+    end
+  end
+
+  post "/album/:id/add_directory" do |env|
+    album_id = env.params.url["id"].to_i64
+    post_id = env.params.body["post_id"]?
+    referer = (env.params.body["referer"]? || "/").to_s
+    path = env.params.body["path"].to_s
+
+    valid_album = begin db.scalar("SELECT 1 FROM albums WHERE id = ?", album_id).as(Int64?) rescue nil end
+
+    if valid_album.nil?
+      env.flash["toast-enabled"] = "true"
+      env.flash["toast-title"] = "Error"
+      env.flash["toast-body"] = "Album not found"
+      env.flash["toast-type"] = "danger"
+      unless post_id.nil?
+        env.redirect "/post/#{post_id.to_i64}"
+      else
+        env.redirect referer
+      end
+    else
+      # Get max order
+      max_order = 0
+      max_order = db.scalar("SELECT MAX(\"order\") FROM album_posts WHERE album_id = ?", album_id).as(Int64?) || 0
+
+      # Add all matching posts
+      posts_added = 0
+      begin
+        db.transaction do |t|
+          t.connection.query "SELECT * FROM posts WHERE url LIKE ?", "%#{path}%" do |rs|
+            rs.each do
+              max_order = max_order + 1
+              posts_added = posts_added + 1
+              post = Post.from_row(rs, indexer)
+              t.connection.exec "INSERT OR IGNORE INTO album_posts (album_id, post_id, \"order\") VALUES (?, ?, ?)", album_id, post.id, max_order
+            end
+          end
+          t.commit
+        end
+
+        env.flash["toast-enabled"] = "true"
+        env.flash["toast-title"] = "Success"
+        env.flash["toast-body"] = "#{posts_added} posts added to album successfully"
         env.flash["toast-type"] = "success"
         env.redirect "/album/#{album_id}"
       rescue e

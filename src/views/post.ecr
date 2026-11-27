@@ -56,10 +56,15 @@
                 <div class="input-group has-validation">
                     <input type="text" class="form-control" placeholder="Album ID or URL" id="album-id" required>
                     <input type="hidden" name="post_id" value="<%= post.id %>">
+                    <input type="hidden" name="path" value="<%= HTML.escape(URI.parse(post.url).resolve(".").to_s) %>">
                     <button class="btn btn-outline-success" type="submit">Add</button>
                     <div class="mx-2 invalid-feedback text-nowrap">
                         Please enter a valid Album ID or URL.
                     </div>
+                </div>
+                <div class="d-flex form-check form-switch align-items-center">
+                    <input class="form-check-input" type="checkbox" name="add_directory" id="album-add-directory">
+                    <label class="form-check-label m-2" for="album-add-directory">Add this <b>entire</b> directory.</label>
                 </div>
             </form>
         </div>
@@ -378,6 +383,7 @@
     document.getElementById("album-form")?.addEventListener("submit", (ev) => {
         ev.preventDefault();
         let album_id = document.getElementById("album-id").value;
+        let add_directory = document.getElementById("album-add-directory").checked;
         let form = document.getElementById("album-form");
 
         if (album_id.startsWith("http")) {
@@ -393,20 +399,24 @@
                 album_id = document.getElementById("album-id").value;
 
                 form.classList.add("was-validated");
-                form.action = `/album/${album_id}/add`;
+                form.action = `/album/${album_id}/${add_directory ? "add_directory" : "add"}`;
 
-                localStorage.setItem("last_album_id", album_id);
-                form.submit();
+                if (!add_directory || confirm("Are you sure you want to add ALL media contained in <%= HTML.escape(post.path) %>? It could be a lot!")) {
+                    localStorage.setItem("last_album_id", album_id);
+                    form.submit();
+                }
             } catch (error) {
                 console.error("Invalid URL:", error);
                 document.getElementById("album-id").classList.add("is-invalid");
             }
         } else if (/^\d+$/.test(album_id)) {
             form.classList.add("was-validated");
-            form.action = `/album/${album_id}/add`;
+            form.action = `/album/${album_id}/${add_directory ? "add_directory" : "add"}`;
 
-            localStorage.setItem("last_album_id", album_id);
-            form.submit();
+            if (!add_directory || confirm("Are you sure you want to add ALL media contained in <%= HTML.escape(post.path) %>? It could be a lot!")) {
+                localStorage.setItem("last_album_id", album_id);
+                form.submit();
+            }
         } else {
             document.getElementById("album-id").classList.add("is-invalid");
         }
