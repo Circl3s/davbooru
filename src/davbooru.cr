@@ -905,20 +905,24 @@ module Davbooru
         env.redirect referer
       end
     else
-      # Get max order
+      # Get current amount of posts in album
       max_order = 0
       max_order = db.scalar("SELECT MAX(\"order\") FROM album_posts WHERE album_id = ?", album_id).as(Int64?) || 0
 
       # Add all matching posts
-      posts_added = 0
+      posts = [] of Post
       begin
         db.transaction do |t|
           t.connection.query "SELECT * FROM posts WHERE url LIKE ?", "%#{path}%" do |rs|
             rs.each do
-              max_order = max_order + 1
-              posts_added = posts_added + 1
               post = Post.from_row(rs, indexer)
-              t.connection.exec "INSERT OR IGNORE INTO album_posts (album_id, post_id, \"order\") VALUES (?, ?, ?)", album_id, post.id, max_order
+              posts << post
+            end
+            if posts.all? { |post| post.name.matches? /^\d+\.[^.]+$/ }
+              posts.sort! { |a, b| a.name.split(".").first.to_i64 <=> b.name.split(".").first.to_i64 }
+            end
+            posts.each_with_index do |post, i|
+              t.connection.exec "INSERT OR IGNORE INTO album_posts (album_id, post_id, \"order\") VALUES (?, ?, ?)", album_id, post.id, max_order + 1 + i
             end
           end
           t.commit
@@ -926,7 +930,7 @@ module Davbooru
 
         env.flash["toast-enabled"] = "true"
         env.flash["toast-title"] = "Success"
-        env.flash["toast-body"] = "#{posts_added} posts added to album successfully"
+        env.flash["toast-body"] = "#{posts.size} posts added to album successfully"
         env.flash["toast-type"] = "success"
         env.redirect "/album/#{album_id}"
       rescue e
